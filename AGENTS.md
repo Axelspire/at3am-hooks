@@ -17,7 +17,7 @@ Public shims for certbot, acme.sh, lego, win-acme and cert-manager, plus the Win
 | `docs/` | user docs after a signed release |
 | `scratch/agent-readme-touch.md` | Phase 1 test-role scratch file |
 
-Product folders are empty until contracts v1 are approved.
+The acme.sh pilot shim lives under `acme.sh/`. Other product folders stay empty until their turn in `docs/build-order.md`.
 
 ## How to test
 
@@ -25,7 +25,7 @@ Product folders are empty until contracts v1 are approved.
 bash tests/tier1_placeholder.sh
 ```
 
-Tier 1 CI starts Pebble and runs that placeholder. No cloud credentials. No OIDC. No test-3AM credentials.
+Tier 1 CI starts Pebble and runs that script (Pebble `/dir` check + acme.sh shim mapping tests). No cloud credentials. No OIDC. No test-3AM credentials.
 
 ## Write scopes
 
