@@ -1,0 +1,39 @@
+name: Advisory
+description: Security advisory affecting a client
+title: "advisory: "
+labels: ["advisory"]
+body:
+  - type: input
+    id: package
+    attributes:
+      label: Package
+    validations:
+      required: true
+  - type: input
+    id: affected_versions
+    attributes:
+      label: Affected versions
+  - type: input
+    id: fixed_version
+    attributes:
+      label: Fixed version
+  - type: input
+    id: severity
+    attributes:
+      label: Severity
+  - type: input
+    id: source_id
+    attributes:
+      label: Source ID
+  - type: input
+    id: lts
+    attributes:
+      label: Affected LTS branches
+  - type: input
+    id: deadline
+    attributes:
+      label: Deadline
+  - type: textarea
+    id: excerpt
+    attributes:
+      label: Excerpt

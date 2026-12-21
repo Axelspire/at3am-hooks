@@ -1,0 +1,34 @@
+name: Test failure
+description: Failed CI on main
+title: "test-failure: "
+labels: ["test-failure"]
+body:
+  - type: input
+    id: run_url
+    attributes:
+      label: Run URL
+  - type: input
+    id: tier
+    attributes:
+      label: Tier
+  - type: input
+    id: test_ids
+    attributes:
+      label: Test IDs
+  - type: input
+    id: platforms
+    attributes:
+      label: Platforms
+  - type: dropdown
+    id: classification
+    attributes:
+      label: Classification
+      options: [flaky, upstream-break, our-bug, infra]
+  - type: textarea
+    id: cause
+    attributes:
+      label: Suspected cause
+  - type: textarea
+    id: excerpt
+    attributes:
+      label: Excerpt
