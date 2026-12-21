@@ -1,0 +1,34 @@
+# C1 ci-pr. Tier 1 skeleton. Pebble only. No OIDC. No cloud credentials.
+
+name: ci-pr
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ci-pr:
+    name: ci-pr
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start Pebble
+        run: |
+          docker run -d --name pebble -p 14000:14000 -p 15000:15000 ghcr.io/letsencrypt/pebble:2.10.3
+          for i in $(seq 1 30); do
+            if curl -kfsS https://127.0.0.1:14000/dir >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs pebble
+          exit 1
+      - name: Placeholder Tier 1 test
+        run: bash tests/tier1_placeholder.sh

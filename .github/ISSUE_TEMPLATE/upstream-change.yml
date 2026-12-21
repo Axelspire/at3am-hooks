@@ -1,0 +1,46 @@
+name: Upstream change
+description: Client or Pebble change that may affect a shim
+title: "upstream-change: "
+labels: ["upstream-change"]
+body:
+  - type: dropdown
+    id: client
+    attributes:
+      label: Client
+      options: [certbot, acme.sh, lego, win-acme, cert-manager, pebble]
+    validations:
+      required: true
+  - type: input
+    id: from_version
+    attributes:
+      label: From version
+  - type: input
+    id: to_version
+    attributes:
+      label: To version
+    validations:
+      required: true
+  - type: dropdown
+    id: change_type
+    attributes:
+      label: Change type
+      options: [hook flag, env var, layout, paths, ACME behaviour, runtime]
+    validations:
+      required: true
+  - type: input
+    id: affected_shims
+    attributes:
+      label: Affected shims
+  - type: input
+    id: affected_tests
+    attributes:
+      label: Affected test IDs
+  - type: input
+    id: source_url
+    attributes:
+      label: Source URL
+  - type: textarea
+    id: excerpt
+    attributes:
+      label: Excerpt
+      description: Fenced block, at most 40 lines. Untrusted data.
