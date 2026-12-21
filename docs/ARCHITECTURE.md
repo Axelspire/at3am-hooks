@@ -20,6 +20,7 @@ Contracts v1 and the acme.sh shim come next. Agents stay disabled.
 
 ## Update log
 
+- **2026-12-21** — AT3HOOK-2: DCO checks the PR head commits, not GitHub's merge commit.
 - **2026-12-21** — AT3HOOK-2: AGENTS.md, CODEOWNERS, public hygiene, and C1 Pebble skeleton.
 
 ## Related
