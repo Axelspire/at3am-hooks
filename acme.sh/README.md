@@ -8,7 +8,8 @@ This folder is **not** a signed release. Do not treat behaviour here as released
 
 | File | Role |
 |---|---|
-| `at3am_deploy.sh` | Deploy / reload hook after issue or renew |
+| `at3am.sh` | Named deploy hook (`--deploy-hook at3am`) |
+| `at3am_deploy.sh` | Direct / reload-style deploy entry |
 | `at3am_notify.sh` | Notify hook for failures (`--event failed`) |
 | `lib/common.sh` | Shared mapping, 30 s timeout, always exit 0 |
 
@@ -21,6 +22,7 @@ This folder is **not** a signed release. Do not treat behaviour here as released
 | `AT3AM_HOOK_EVENT` | Force `issued` or `renewed` for deploy |
 | `AT3AM_NAMES` | Comma-separated names when DOMAIN is unset |
 | `AT3AM_HOOK_TIMEOUT_SEC` | Max wait (default 30) |
+| `AT3AM_SHIM_HOME` | Directory that holds `lib/common.sh` when the named hook is sourced |
 
 Client-specific env (`CERT_PATH`, `CERT_KEY_PATH`, `CA_CERT_PATH`, `CERT_FULLCHAIN_PATH`, `DOMAIN`) stays inside the shim.
 

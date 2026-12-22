@@ -1,0 +1,185 @@
+# C2 ci-nightly. Tier 2. Pebble jobs need no OIDC.
+# Platform images run from the host so alpine/rocky do not need Node for Actions.
+# 3AM jobs stay blocked until AT3AM_TEST_* and cited route truth exist.
+# Failures on main are intended to start A2 after that workflow exists.
+
+name: ci-nightly
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  connector:
+    name: connector-binary
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      available: ${{ steps.flag.outputs.available }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Checkout private connector
+        id: src
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Axelspire/at3am-connector
+          path: connector
+          persist-credentials: false
+      - name: Build static connector
+        id: build
+        if: steps.src.outcome == 'success'
+        run: |
+          if ! command -v go >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y golang-go
+          fi
+          mkdir -p dist
+          # Static binary so alpine/busybox can exec it.
+          (cd connector/src && CGO_ENABLED=0 go build -o ../../dist/at3am-connector ./cmd/at3am-connector)
+      - name: Flag availability
+        id: flag
+        run: |
+          if [ -x dist/at3am-connector ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "connector checkout/build unavailable; T3/T24/T25 will be marked blocked"
+          fi
+      - name: Upload connector
+        if: steps.flag.outputs.available == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: at3am-connector-linux-amd64
+          path: dist/at3am-connector
+          retention-days: 14
+
+  pebble:
+    name: pebble-${{ matrix.version }}-${{ matrix.platform }}
+    needs: connector
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { version: "3.1.6", platform: "ubuntu-24.04/bash", image: "" }
+          - { version: "3.1.4", platform: "ubuntu-24.04/bash", image: "" }
+          - { version: "dev", platform: "ubuntu-24.04/bash", image: "" }
+          - { version: "3.1.6", platform: "debian-13/dash", image: "debian:13" }
+          - { version: "3.1.4", platform: "debian-13/dash", image: "debian:13" }
+          - { version: "dev", platform: "debian-13/dash", image: "debian:13" }
+          - { version: "3.1.6", platform: "alpine/busybox-ash", image: "alpine:3.21" }
+          - { version: "3.1.4", platform: "alpine/busybox-ash", image: "alpine:3.21" }
+          - { version: "dev", platform: "alpine/busybox-ash", image: "alpine:3.21" }
+          - { version: "3.1.6", platform: "rocky-10/bash", image: "rockylinux/rockylinux:10" }
+          - { version: "3.1.4", platform: "rocky-10/bash", image: "rockylinux/rockylinux:10" }
+          - { version: "dev", platform: "rocky-10/bash", image: "rockylinux/rockylinux:10" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download connector binary
+        if: needs.connector.outputs.available == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: at3am-connector-linux-amd64
+          path: dist
+      - name: Start Pebble
+        run: |
+          docker run -d --name pebble \
+            -e PEBBLE_VA_NOSLEEP=1 \
+            -e PEBBLE_VA_ALWAYS_VALID=1 \
+            -e PEBBLE_WFE_NONCEREJECT=0 \
+            -p 14000:14000 -p 15000:15000 \
+            ghcr.io/letsencrypt/pebble:2.10.3
+          for i in $(seq 1 30); do
+            if curl -kfsS https://127.0.0.1:14000/dir >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs pebble
+          exit 1
+      - name: Tier 2 acme.sh vs Pebble
+        env:
+          AT3AM_ACME_SH_VERSION: ${{ matrix.version }}
+          AT3AM_PLATFORM: ${{ matrix.platform }}
+          AT3AM_ACME_SERVER: pebble
+          IMAGE: ${{ matrix.image }}
+        run: |
+          if [ -f dist/at3am-connector ]; then
+            chmod +x dist/at3am-connector
+            export AT3AM_CONNECTOR="$PWD/dist/at3am-connector"
+          fi
+          chmod +x tests/tier2_acme_sh.sh tests/acme.sh/*.sh acme.sh/*.sh acme.sh/lib/common.sh || true
+          if [ -z "${IMAGE}" ]; then
+            sh tests/tier2_acme_sh.sh
+            exit 0
+          fi
+          docker run --rm --network host \
+            -v "$PWD:/work" \
+            -w /work \
+            -e AT3AM_ACME_SH_VERSION \
+            -e AT3AM_PLATFORM \
+            -e AT3AM_ACME_SERVER \
+            -e AT3AM_CONNECTOR="/work/dist/at3am-connector" \
+            "$IMAGE" \
+            sh -c '
+              set -eu
+              if command -v apt-get >/dev/null 2>&1; then
+                export DEBIAN_FRONTEND=noninteractive
+                apt-get update
+                apt-get install -y --no-install-recommends ca-certificates curl git openssl python3 tar gzip findutils dash
+              elif command -v apk >/dev/null 2>&1; then
+                apk add --no-cache ca-certificates curl git openssl python3 tar gzip findutils
+              elif command -v dnf >/dev/null 2>&1; then
+                dnf install -y ca-certificates curl git openssl python3 tar gzip findutils
+              fi
+              if [ ! -x /work/dist/at3am-connector ]; then
+                unset AT3AM_CONNECTOR
+              fi
+              chmod +x tests/tier2_acme_sh.sh tests/acme.sh/*.sh acme.sh/*.sh acme.sh/lib/common.sh || true
+              if [ "${AT3AM_PLATFORM}" = "debian-13/dash" ]; then
+                dash tests/tier2_acme_sh.sh
+              else
+                sh tests/tier2_acme_sh.sh
+              fi
+            '
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tier2-${{ matrix.version }}-${{ matrix.platform }}
+          path: tier2-results.json
+          if-no-files-found: warn
+
+  at3am:
+    name: at3am-blocked-or-run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Mark 3AM cases blocked without secrets or route truth
+        env:
+          AT3AM_TEST_ACME_URL: ${{ secrets.AT3AM_TEST_ACME_URL }}
+          AT3AM_TEST_EAB_KID: ${{ secrets.AT3AM_TEST_EAB_KID }}
+          AT3AM_TEST_EAB_HMAC: ${{ secrets.AT3AM_TEST_EAB_HMAC }}
+        run: |
+          if [ -z "${AT3AM_TEST_ACME_URL}" ] || [ -z "${AT3AM_TEST_EAB_KID}" ] || [ -z "${AT3AM_TEST_EAB_HMAC}" ]; then
+            echo "T1-T3 T7 T24 T25 against test 3AM are blocked: AT3AM_TEST_* secrets missing."
+            echo "Report and lake HTTP paths remain tbc. This job does not invent them."
+            echo "OIDC environment nightly and per-run EAB stay blocked on the org checklist."
+            exit 0
+          fi
+          echo "Secrets are present, but report/lake route truth is still tbc."
+          echo "Harness will not invent HTTP paths. Live 3AM T24/T25 stay blocked until Dan cites route truth."
+          exit 0
