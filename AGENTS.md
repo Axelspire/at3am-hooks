@@ -23,9 +23,10 @@ The acme.sh pilot shim lives under `acme.sh/`. Other product folders stay empty 
 
 ```bash
 bash tests/tier1_placeholder.sh
+sh tests/tier2_acme_sh.sh
 ```
 
-Tier 1 CI starts Pebble and runs that script (Pebble `/dir` check + acme.sh shim mapping tests). No cloud credentials. No OIDC. No test-3AM credentials.
+Tier 1 CI starts Pebble and runs mapping tests plus a live `3.1.6` issue. Tier 2 is `tests/tier2_acme_sh.sh` (C2). No cloud credentials. No OIDC. Live 3AM cases stay blocked without `AT3AM_TEST_*` and cited route truth.
 
 ## Write scopes
 
