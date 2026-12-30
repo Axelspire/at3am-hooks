@@ -1,4 +1,4 @@
-# C1 ci-pr. Tier 1 skeleton. Pebble only. No OIDC. No cloud credentials.
+# C1 ci-pr. Tier 1. Pebble only. No OIDC. No cloud credentials.
 
 name: ci-pr
 
@@ -13,7 +13,7 @@ permissions:
 jobs:
   ci-pr:
     name: ci-pr
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -21,7 +21,12 @@ jobs:
           persist-credentials: false
       - name: Start Pebble
         run: |
-          docker run -d --name pebble -p 14000:14000 -p 15000:15000 ghcr.io/letsencrypt/pebble:2.10.3
+          docker run -d --name pebble \
+            -e PEBBLE_VA_NOSLEEP=1 \
+            -e PEBBLE_VA_ALWAYS_VALID=1 \
+            -e PEBBLE_WFE_NONCEREJECT=0 \
+            -p 14000:14000 -p 15000:15000 \
+            ghcr.io/letsencrypt/pebble:2.10.3
           for i in $(seq 1 30); do
             if curl -kfsS https://127.0.0.1:14000/dir >/dev/null; then
               exit 0
@@ -32,3 +37,9 @@ jobs:
           exit 1
       - name: Placeholder Tier 1 test
         run: bash tests/tier1_placeholder.sh
+      - name: Live Tier 1 acme.sh 3.1.6
+        env:
+          AT3AM_ACME_SH_VERSION: "3.1.6"
+        run: |
+          chmod +x tests/acme.sh/tier1_live.sh
+          sh tests/acme.sh/tier1_live.sh

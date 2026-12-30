@@ -82,4 +82,31 @@ code=$?
 set -e
 test "${code}" -eq 0
 
+echo "== named deploy hook always returns 0 =="
+export AT3AM_SHIM_HOME="${ROOT}/acme.sh"
+export AT3AM_CONNECTOR="${FAKE}"
+export AT3AM_HOOK_EVENT="issued"
+: >"${LOG}"
+# shellcheck disable=SC1091
+. "${ROOT}/acme.sh/at3am.sh"
+set +e
+at3am_deploy "example.test" "${CERT_KEY_PATH}" "${CERT_PATH}" "${CA_CERT_PATH}" "${CERT_FULLCHAIN_PATH}"
+code=$?
+set -e
+test "${code}" -eq 0
+grep -q -- '--event issued' "${LOG}"
+
+echo "== notify success status does not send failed =="
+export AT3AM_CONNECTOR="${FAKE}"
+: >"${LOG}"
+set +e
+"${SHIM_NOTIFY}" "Renew ok" "Good" "0"
+code=$?
+set -e
+test "${code}" -eq 0
+if [ -s "${LOG}" ]; then
+  echo "notify success unexpectedly called connector" >&2
+  exit 1
+fi
+
 echo "acme.sh shim tier1 ok"
